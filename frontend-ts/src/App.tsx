@@ -1,22 +1,11 @@
 import VoiceDots from './VoiceDots'
-import AnimatedGridPattern from './components/ui/animated-grid-pattern'
-import { MagicCard } from './components/ui/magic-card'
-import { BorderBeam } from './components/ui/border-beam'
 import './App.css'
 
 function App() {
   return (
-
-       <div className=' flex items-center justify-center w-screen'>
-
-            <VoiceDots>
-              {/* <AnimatedGridPattern/> */}
-            </VoiceDots>
-
-
-
-       </div>
-
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      <VoiceDots />
+    </div>
   )
 }
 

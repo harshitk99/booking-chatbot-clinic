@@ -1,16 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { MagicCard } from './components/ui/magic-card';
-import { BorderBeam } from './components/ui/border-beam';
-import SparklesText from './components/ui/sparkles-text';
-import ShinyButton from './components/ui/shiny-button';
 
 const VoiceDots: React.FC = () => {
   const [isListening, setIsListening] = useState(false);
-  const [dotSizes, setDotSizes] = useState([15, 15, 15, 15]);
+  const [dotSizes, setDotSizes] = useState([8, 8, 8, 8]);
   const [transcript, setTranscript] = useState('');
   const [backendResponse, setBackendResponse] = useState('');
   const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // Toggle dark mode class on body
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
 
   // Initialize Speech Recognition
   useEffect(() => {
@@ -28,6 +35,8 @@ const VoiceDots: React.FC = () => {
 
       recognitionInstance.onerror = (event: SpeechRecognitionEvent) => {
         console.error('Speech recognition error: ', event);
+        setError('Speech recognition error. Please try again.');
+        setIsListening(false);
       };
 
       recognitionInstance.onend = () => {
@@ -35,6 +44,8 @@ const VoiceDots: React.FC = () => {
       };
 
       setRecognition(recognitionInstance);
+    } else {
+      setError('Speech recognition is not supported in this browser.');
     }
   }, []);
 
@@ -59,6 +70,7 @@ const VoiceDots: React.FC = () => {
 
   const startListening = () => {
     if (recognition) {
+      setError('');
       recognition.start();
       setIsListening(true);
       animateDots();
@@ -69,148 +81,191 @@ const VoiceDots: React.FC = () => {
     if (recognition) {
       recognition.stop();
       setIsListening(false);
-      setDotSizes([15, 15, 15, 15]);
+      setDotSizes([8, 8, 8, 8]);
     }
   };
 
   const animateDots = () => {
     if (isListening) {
       const interval = setInterval(() => {
-        setDotSizes((sizes) => sizes.map(() => 15 + Math.floor(Math.random() * 10)));
-      }, 300);
+        setDotSizes((sizes) => sizes.map(() => 8 + Math.floor(Math.random() * 12)));
+      }, 200);
       return () => clearInterval(interval);
     }
   };
 
   const sendMessageToBackend = async (message: string) => {
+    setIsLoading(true);
+    setError('');
     try {
       const response = await fetch('http://localhost:3001/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userPrompt: message }),
       });
+      
+      if (!response.ok) {
+        throw new Error('Failed to get response from server');
+      }
+      
       const data = await response.json();
       setBackendResponse(data.obj.reply);
     } catch (error) {
       console.error('Error connecting to backend:', error);
+      setError('Failed to connect to AI service. Please check your connection and try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const renderBackendResponse = () => {
-    return (
-      <div
-        className={`mt-6 p-6 rounded-lg shadow-lg ${
-          isDarkMode ? 'bg-gray-800 text-white' : 'bg-gray-100 text-black'
-        } animate-fade-in`}
-      >
-        <p>{backendResponse}</p>
-        <pre
-          className={`mt-4 p-4 rounded-lg border ${
-            isDarkMode ? 'border-gray-700 bg-gray-900 text-gray-300' : 'border-gray-300 bg-gray-200 text-gray-700'
-          }`}
-        >
-          {backendResponse}
-        </pre>
-      </div>
-    );
+  const clearTranscript = () => {
+    setTranscript('');
+    setBackendResponse('');
+    setError('');
   };
 
   return (
-    <MagicCard
-      className={`flex flex-col items-center w-screen justify-center min-h-screen ${
-        isDarkMode
-          ? 'bg-gradient-to-br from-gray-800 via-gray-900 to-black text-white'
-          : 'bg-gradient-to-br from-yellow-100 via-blue-100 to-indigo-100 text-gray-900'
-      }`}
-    >
-      {/* Header Section */}
-      <div className="w-full max-w-4xl relative flex justify-between items-center px-6 py-4 border-b border-zinc-600">
-        <SparklesText className="text-xl md:text-3xl font-bold animate-slide-down" text="AI CHATBOT" />
-        <label className="flex items-center cursor-pointer">
-          <input
-            type="checkbox"
-            checked={!isDarkMode}
-            onChange={() => setIsDarkMode(!isDarkMode)}
-            className="sr-only"
-          />
-          <div
-            className={`flex-col flex justify-center relative w-12 h-6 rounded-full ${
-              isDarkMode ? 'bg-gray-600' : 'bg-yellow-400'
-            } transition-colors duration-300`}
+    <div className="min-h-screen flex flex-col items-center justify-center p-4">
+      {/* Header */}
+      <div className="w-full max-w-2xl mb-8">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-800 dark:text-slate-200">
+            AI Voice Assistant
+          </h1>
+          <button
+            onClick={() => setIsDarkMode(!isDarkMode)}
+            className="p-3 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            aria-label="Toggle dark mode"
           >
-            <span
-              className={`absolute top-1 left-1 w-5 h-5 rounded-full transition-transform transform ${
-                isDarkMode ? 'bg-white translate-x-0' : 'bg-black translate-x-6'
-              }`}
+            <span className="text-lg">{isDarkMode ? '☀️' : '🌙'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Card */}
+      <div className="w-full max-w-2xl">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg p-8">
+          
+          {/* Voice Visualization */}
+          <div className="flex justify-center mb-8">
+            <div className="flex items-center space-x-3">
+              {dotSizes.map((size, index) => (
+                <div
+                  key={index}
+                  className={`rounded-full transition-all duration-300 ${
+                    isListening 
+                      ? 'bg-blue-500' 
+                      : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
+                  style={{
+                    width: `${size}px`,
+                    height: `${size}px`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Status */}
+          <div className="text-center mb-6">
+            <p className={`text-sm font-medium ${
+              isListening 
+                ? 'text-blue-600 dark:text-blue-400' 
+                : 'text-slate-500 dark:text-slate-400'
+            }`}>
+              {isLoading ? 'Processing...' : isListening ? 'Listening...' : 'Ready to listen'}
+            </p>
+          </div>
+
+          {/* Error Message */}
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm">
+              {error}
+            </div>
+          )}
+
+          {/* Transcript Display */}
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                Your Message:
+              </label>
+              {transcript && (
+                <button
+                  onClick={clearTranscript}
+                  className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <textarea
+              placeholder="Your speech will appear here..."
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none min-h-[100px]"
             />
           </div>
-        </label>
+
+          {/* Control Buttons */}
+          <div className="flex gap-4 mb-6">
+            <button
+              disabled={isListening || isLoading}
+              onClick={startListening}
+              className={`flex-1 py-3 px-6 rounded-xl font-medium transition-colors ${
+                isListening || isLoading
+                  ? 'bg-slate-100 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                  : 'bg-blue-500 text-white hover:bg-blue-600'
+              }`}
+            >
+              Start Listening
+            </button>
+            <button
+              disabled={!isListening}
+              onClick={stopListening}
+              className={`flex-1 py-3 px-6 rounded-xl font-medium transition-colors ${
+                !isListening
+                  ? 'bg-slate-100 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                  : 'bg-red-500 text-white hover:bg-red-600'
+              }`}
+            >
+              Stop Listening
+            </button>
+          </div>
+
+          {/* AI Response */}
+          {backendResponse && (
+            <div className="mt-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600">
+              <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+                AI Response:
+              </h3>
+              <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
+                {backendResponse}
+              </p>
+            </div>
+          )}
+
+          {/* Loading Indicator */}
+          {isLoading && (
+            <div className="mt-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600">
+              <div className="flex items-center justify-center space-x-3">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-500"></div>
+                <span className="text-sm text-slate-600 dark:text-slate-400">
+                  AI is thinking...
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Main Content Section */}
-      <div className="w-full max-w-4xl relative border rounded-lg p-6 md:px-12">
-        <BorderBeam borderWidth={3} size={600} duration={12} delay={9} />
-        <div className="mt-6 flex justify-center space-x-2">
-          {dotSizes.map((size, index) => (
-            <div
-              key={index}
-              className={`rounded-full transition-all duration-200 ${
-                isDarkMode ? 'bg-white' : 'bg-gray-900'
-              } animate-pulse`}
-              style={{
-                width: `${size}px`,
-                height: `${size}px`,
-              }}
-            />
-          ))}
-        </div>
-        <div className="flex flex-col w-full justify-center items-center p-2 space-y-4">
-          <input
-            type="text"
-            placeholder="Your speech will appear here"
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            className={`px-4 py-3 border rounded-lg w-full max-w-lg bg-transparent placeholder-gray-400 
-              ${isDarkMode ? 'text-white border-gray-700' : 'text-black border-gray-300'} 
-              focus:outline-none focus:ring-2 focus:ring-blue-500 animate-fade-in`}
-          />
-        </div>
-        <div className="mt-6 flex flex-col sm:flex-row justify-center gap-4">
-          <ShinyButton
-            disabled={isListening}
-            onClick={startListening}
-            className={`w-full sm:w-auto px-6 py-3 rounded-lg font-semibold transition-all duration-300 border-2 ${
-              isListening
-                ? 'bg-gray-400 cursor-not-allowed'
-                : 'bg-blue-600 text-white hover:bg-blue-700 border-blue-500'
-            }`}
-          >
-            Start Listening
-          </ShinyButton>
-          <ShinyButton
-            disabled={!isListening}
-            onClick={stopListening}
-            className={`w-full sm:w-auto px-6 py-3 rounded-lg font-semibold transition-all duration-300 border-2 ${
-              !isListening
-                ? 'bg-gray-400 cursor-not-allowed'
-                : 'bg-red-600 text-white hover:bg-red-700 border-red-500'
-            }`}
-          >
-            Stop Listening
-          </ShinyButton>
-        </div>
-        <p
-          className={`mt-4 text-center text-base md:text-xl ${
-            isDarkMode ? 'text-gray-400' : 'text-gray-600'
-          }`}
-        >
-          {isListening ? 'Listening...' : 'Not Listening'}
+      {/* Footer */}
+      <div className="mt-8 text-center">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Speak naturally and the AI will respond
         </p>
       </div>
-
-      {/* Render Backend Response */}
-      {backendResponse && renderBackendResponse()}
-    </MagicCard>
+    </div>
   );
 };
 
